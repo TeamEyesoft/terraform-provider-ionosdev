@@ -1,0 +1,87 @@
+name: Release
+
+# On every push to main, the next version is computed from the Conventional Commits since the last tag:
+#   fix: / perf:                          -> patch (0.1.0 -> 0.1.1)
+#   feat:                                 -> minor (0.1.0 -> 0.2.0)
+#   feat!: / "BREAKING CHANGE:" in body   -> major (0.1.0 -> 1.0.0)
+#   docs: / chore: / ci: / test: ...      -> no release
+# The tag is pushed, then goreleaser publishes the signed GitHub release that the Terraform Registry ingests.
+#
+# Required secrets: GPG_PRIVATE_KEY (ASCII-armored private key, whose public key is added to the Terraform Registry)
+# and PASSPHRASE (its passphrase).
+#
+# Manual run (workflow_dispatch): "tag" re-releases an existing tag (e.g. after a failed goreleaser run).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)release, e.g. v0.2.0 (empty = compute the next version from the commits)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute and push the next tag
+        id: version
+        if: inputs.tag == ''
+        uses: mathieudutour/github-tag-action@v6.2
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          release_branches: main
+          default_bump: false
+          tag_prefix: v
+          fetch_all_tags: true
+
+      - name: Select the tag to release
+        id: tag
+        run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag="${{ steps.version.outputs.new_tag }}"; fi
+          if [ -z "$tag" ]; then
+            echo "No feat / fix / breaking change since the last release: nothing to release."
+          else
+            git fetch --tags --force
+            git checkout "refs/tags/$tag"
+            echo "Releasing $tag"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v5
+        if: steps.tag.outputs.tag != ''
+        with:
+          go-version-file: go.mod
+
+      - name: Import the GPG key
+        id: gpg
+        if: steps.tag.outputs.tag != ''
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+
+      - name: Release
+        if: steps.tag.outputs.tag != ''
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+          GORELEASER_CURRENT_TAG: ${{ steps.tag.outputs.tag }}

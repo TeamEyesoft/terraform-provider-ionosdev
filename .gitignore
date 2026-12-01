@@ -1,0 +1,5 @@
+/terraform-provider-ionosdev
+dist/
+.terraform/
+*.tfstate*
+.DS_Store
