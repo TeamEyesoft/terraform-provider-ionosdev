@@ -64,6 +64,9 @@ make test     # runs Terraform against an in-memory fake of the IONOS API (no cr
 make install  # installs the provider in ~/.terraform.d/plugins, to test it before a release
 ```
 
+Secrets are blocked by [gitleaks](https://github.com/gitleaks/gitleaks): before each commit with the git hook
+(`brew install gitleaks`, then `make hooks` once per clone), and on every push / PR in the CI (full history).
+
 ## Releases
 
 Releases are automatic: on every push to `main`, the next [semantic version](https://semver.org) is computed from the
@@ -79,20 +82,6 @@ publishes the signed release that the Terraform Registry ingests (`.github/workf
 
 The PRs are squash-merged, so their title (checked by `.github/workflows/pr-title.yml`) is the commit message. The first
 `feat:` commit releases `v0.1.0`. A failed release is re-run from *Actions → Release → Run workflow*, with its tag.
-
-### Setup (once)
-
-1. Create a GPG key (RSA, without expiry is simpler), e.g. `gpg --full-generate-key`.
-2. Repository secrets (*Settings → Secrets and variables → Actions*):
-   - `GPG_PRIVATE_KEY`: `gpg --armor --export-secret-keys <key id>`
-   - `PASSPHRASE`: its passphrase
-3. *Settings → Actions → General → Workflow permissions*: *Read and write permissions* (the release workflow pushes the
-   tags).
-4. *Settings → General → Pull Requests*: allow squash merging only, with *Default commit message: Pull request title*.
-5. On [registry.terraform.io](https://registry.terraform.io): sign in with GitHub, add the public key
-   (`gpg --armor --export <key id>`) in *User settings → Signing keys* for the `TeamEyesoft` namespace, then
-   *Publish → Provider* and select `TeamEyesoft/terraform-provider-ionosdev`. The registry ingests the next releases
-   through its GitHub webhook.
 
 ## License
 

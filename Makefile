@@ -34,10 +34,14 @@ install-legacy:
 test:
 	TF_ACC=1 go test ./... -count=1 -v
 
+# Enables the git hooks of .githooks (gitleaks secrets scan before each commit, needs gitleaks: brew install gitleaks)
+hooks:
+	git config core.hooksPath .githooks
+
 fmt:
 	gofmt -w .
 
 vet:
 	go vet ./...
 
-.PHONY: default build install legacy-mirror install-legacy test fmt vet
+.PHONY: default build install legacy-mirror install-legacy test hooks fmt vet
