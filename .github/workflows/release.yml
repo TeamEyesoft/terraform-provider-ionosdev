@@ -62,7 +62,7 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: steps.tag.outputs.tag != ''
         with:
           go-version-file: go.mod
